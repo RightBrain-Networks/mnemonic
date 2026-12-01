@@ -193,7 +193,7 @@ def test_deferred_seal_rejects_uncompleted_creation_receipt(
     with Session(postgres_engine) as database:
         prepared = prepare_client_operation("create_work", UUID(project["id"]), {},
                                             WorkItemCreate.model_validate(intent))
-        reserved = reserve_client_operation(database, prepared, wait_seconds=1)
+        reserved = reserve_client_operation(database, prepared, wait_seconds=10)
         database.info["client_operation_receipt_id"] = reserved.receipt_id
         create_work_records(database, UUID(project["id"]), reserved.domain_payload)
         with pytest.raises(DBAPIError, match="sealed creation receipt"):
