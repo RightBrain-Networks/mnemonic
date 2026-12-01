@@ -2290,7 +2290,7 @@ class CheckpointRead(APIModel):
 
 class CompletionCheckpointRead(CheckpointRead):
     # Intentional narrowing: the read shape fixes the discriminator.
-    kind: Literal["completion"]  # ty: ignore[invalid-mutable-override]
+    kind: Literal["completion"]  # ty: ignore[incompatible-mutable-override]
 
 
 class CheckpointPointer(APIModel):
@@ -2314,7 +2314,7 @@ class CheckpointPointer(APIModel):
 
 class CompletionCheckpointPointer(CheckpointPointer):
     # Intentional narrowing: the pointer shape fixes the discriminator.
-    kind: Literal["completion"]  # ty: ignore[invalid-mutable-override]
+    kind: Literal["completion"]  # ty: ignore[incompatible-mutable-override]
     created_at: CanonicalRecordTime
 
 

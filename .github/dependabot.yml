@@ -89,6 +89,10 @@ updates:
     schedule:
       interval: weekly
     ignore:
+      # Both Python packages declare >=3.14,<3.15. Keep digest and patch
+      # updates on that interpreter line until the next Python migration.
+      - dependency-name: python
+        versions: [">= 3.15"]
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:

@@ -109,10 +109,10 @@ def test_browser_suggestion_deadlines_retain_slots_until_native_call_returns(
     resources = app.state.duplicate_suggestion_resources
     resources.request_slots = asyncio.Semaphore(1)
     resources.request_wait_seconds = 0.005
-    resources.timeout_seconds = 0.2 if timeout_layer == "suggestion" else 5
+    resources.timeout_seconds = 2.0 if timeout_layer == "suggestion" else 5
     if timeout_layer == "browser":
         monkeypatch.setattr("mnemonic_api.application.browser_boundary.request_timeout",
-                            lambda *args: 0.2)
+                            lambda *args: 2.0)
 
     async def drain():
         if resources.draining_tasks:

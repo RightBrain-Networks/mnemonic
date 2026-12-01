@@ -8,7 +8,7 @@ const item = (id, date, review = false, priority = 40) => {
   const summary = { work_item: row };
   return review ? { summary, review_task: row } : { summary };
 };
-const options = { sort: "updated", pins: [], workHasMore: false, reviewsHaveMore: false, semanticSearch: false };
+const options = { sort: "updated", pins: [], workHasMore: false, reviewsHaveMore: false, flatSearch: false, semanticSearch: false };
 const ids = (items) => items.map(queueItemId);
 
 test("reviews and implementations share ordering without collapsing their identity", () => {
@@ -42,4 +42,15 @@ test("timestamp ordering retains whole-second and submillisecond boundaries", ()
   work[0].summary.work_item.updated_at = "2026-01-01T00:00:00.000001Z";
   assert.deepEqual(ids(combineQueuePages(work, reviews, options)), ["a", "z"]);
   assert.deepEqual(ids(combineQueuePages(work, reviews, { ...options, reviewsHaveMore: true })), ["a"]);
+});
+
+test("flat search keeps tied rows in the server order at each source's page boundary", () => {
+  const date = "2026-01-01";
+  const work = [item("a", date), item("b", date)];
+  const reviews = [item("d", date, true), item("c", date, true)];
+  const search = { ...options, flatSearch: true };
+  assert.deepEqual(ids(combineQueuePages(work, reviews, { ...search, workHasMore: true })), ["a", "b"]);
+  assert.deepEqual(ids(combineQueuePages(work, reviews, { ...search, reviewsHaveMore: true })), ["a", "b", "d", "c"]);
+  work[1].summary.work_item.updated_at = "2026-01-02T00:00:00Z";
+  assert.deepEqual(ids(combineQueuePages([work[1], work[0]], reviews, { ...search, sort: "created", workHasMore: true })), ["b", "a"]);
 });
