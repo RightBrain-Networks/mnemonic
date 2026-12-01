@@ -15,18 +15,26 @@ test("a project can define capacity, observe an agent claim, and manually releas
     await resources.getByRole("button", { name: "New resource" }).click();
     const form = resources.getByRole("form");
     await form.getByLabel("Resource name").fill("Concurrent pytest workers");
+    const description = "Reserve one unit per worker.\nRelease your reservation when the suite finishes.";
+    await form.locator("textarea").fill(description);
     await form.getByLabel("Total units").fill("4294967296");
     await expect(form.getByRole("button", { name: "Save resource" })).toBeDisabled();
     await form.getByLabel("Total units").fill("16");
     await form.getByRole("button", { name: "Save resource" }).click();
     await expect(resources.getByText("16 of 16 units available")).toBeVisible();
     await resources.getByRole("button", { name: "Edit Concurrent pytest workers" }).click();
+    await expect(form.getByLabel("Description")).toHaveValue(description);
+    const editorScreenshot = testInfo.outputPath(`external-resource-editor-${testInfo.project.name}.png`);
+    await page.screenshot({ path: editorScreenshot, fullPage: true });
+    await testInfo.attach("External resource editor", { path: editorScreenshot, contentType: "image/png" });
+    await form.getByLabel("Description").fill(`${description}\nUse the standard pytest command.`);
     await form.getByLabel("Default (minutes)").fill("30");
     await form.getByRole("button", { name: "Save resource" }).click();
     await expect(resources.getByText(/Default 30 min/)).toBeVisible();
     const response = await api.get(`/api/v1${base}`);
     expect(response.ok()).toBe(true);
     const resource = (await response.json()).items[0];
+    expect(resource.description).toBe(`${description}\nUse the standard pytest command.`);
     const claim = await api.post(`/api/v1${base}/${resource.id}/claim`, { data: {
       holder_client: "codex", holder_session_id: "integration-tests", quantity: 8, claim_request_id: crypto.randomUUID()
     } });

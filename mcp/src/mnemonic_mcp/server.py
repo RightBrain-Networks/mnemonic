@@ -2374,8 +2374,8 @@ def build_server(settings: Settings, api: MnemonicAPI | None = None) -> FastMCP:
     _register_work_lifecycle_tools(server, api)
     _register_interface(server, api)
     contracts: dict[str, str] = {}
-    register_help_tool(server, contracts=contracts)
-    register_session_init_tool(server)
+    register_help_tool(server, api=api, contracts=contracts)
+    register_session_init_tool(server, api)
     contracts.update(apply_catalog_descriptions(server))
     return server
 

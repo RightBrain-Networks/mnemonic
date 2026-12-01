@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from textwrap import wrap
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
+from uuid import UUID
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import Tool, ToolAnnotations
@@ -28,6 +29,9 @@ from .help_schema import (
 )
 from .search_help import SEARCH_FIELD_NOTES, SEARCH_TOOLS
 
+if TYPE_CHECKING:
+    from .api import MnemonicAPI
+
 
 def help_call(name: str = "", path: tuple[str, ...] = ()) -> str:
     topic = " ".join((name, *path)).strip()
@@ -35,13 +39,39 @@ def help_call(name: str = "", path: tuple[str, ...] = ()) -> str:
     return "help(" + json.dumps(arguments, separators=(",", ":")) + ")"
 
 
+_RESOURCE_TOPIC = "external_resource"
+_RESOURCE_HELP_USAGE = (
+    'Use help(topic="external_resource <project_id> <resource_id>") to read a resource description. '
+    'Find both IDs with session_init() or list_external_resources(project_id).'
+)
+
+
+def resource_help_call(project_id: UUID, resource_id: UUID) -> str:
+    return help_call(_RESOURCE_TOPIC, (str(project_id), str(resource_id)))
+
+
+async def _resource_help(api: MnemonicAPI, parts: list[str]) -> str:
+    if len(parts) != 3:
+        return _RESOURCE_HELP_USAGE
+    try:
+        project_id, resource_id = (UUID(part) for part in parts[1:])
+    except ValueError:
+        return _RESOURCE_HELP_USAGE
+    from .external_lease_tools import get_resource
+
+    resource = await get_resource(api, project_id, resource_id)
+    name = json.dumps(resource.name, ensure_ascii=False)
+    if not resource.description.strip():
+        return f"External resource {name}\nNo description provided."
+    return f"External resource {name}\nHuman-authored description\n\n{resource.description}"
+
+
 def _index(tools: dict[str, Tool]) -> str:
     lines = [
         "Mnemonic commands",
-        "Call session_init() for orientation, a glossary and one-sentence command descriptions.",
-        'Call help({"topic":"<command>"}) for arguments; append usage for workflow,',
-        'field names to drill down, or schema for full JSON Schema. Example:',
-        'help({"topic":"complete_work completion_evidence artifact_references"})',
+        "Call session_init() for orientation.",
+        'help({"topic":"<command>"}) lists arguments. Append usage, details, field names, or schema.',
+        _RESOURCE_HELP_USAGE,
     ]
     lines += [group + ": " + ", ".join(name for name, _ in entries)
               for group, entries in command_groups(tools)]
@@ -183,13 +213,19 @@ def render_help(
     return _page(tool, location.path, location.schema)
 
 
-def register_help_tool(server: FastMCP, *, contracts: Mapping[str, str] | None = None) -> None:
+def register_help_tool(
+    server: FastMCP, *, api: MnemonicAPI | None = None,
+    contracts: Mapping[str, str] | None = None,
+) -> None:
     @server.tool(
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                     idempotentHint=True, openWorldHint=False),
         structured_output=False,
     )
     async def help(topic: Annotated[str, Field(max_length=400)] = "") -> str:
-        """Compact command help, no project or API call. Empty topic lists commands. topic='<command>' shows arguments; append usage for workflow, details for complete guidance, or field/variant names to drill down. topic='<command> schema' returns its full input JSON Schema; '<command> <field> schema' returns only that subtree. Example: topic='complete_work completion_evidence verification_results command'. Plain text, one page per call; schemas appear only on explicit request."""
+        """Compact command help. Use topic='external_resource <project_id> <resource_id>' for a resource description. Empty topic lists commands. topic='<command>' shows arguments; append usage for workflow, details for complete guidance, or field/variant names to drill down. topic='<command> schema' returns its full input JSON Schema; '<command> <field> schema' returns only that subtree. Example: topic='complete_work completion_evidence verification_results command'. Plain text, one page per call; schemas appear only on explicit request."""
+        parts = topic.split()
+        if api is not None and parts and parts[0] == _RESOURCE_TOPIC:
+            return await _resource_help(api, parts)
         tools = {tool.name: tool for tool in await server.list_tools()}
         return render_help(topic, tools, contracts=contracts)

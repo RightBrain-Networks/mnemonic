@@ -510,6 +510,13 @@
     {"name":"trustedRequest","args":[{},"GET",["http://localhost:3000","http://127.0.0.1:3000"]],"result":false}
   ],
   "route_inventory": [
+    {"args":["external-resources/available","GET"],"result":null},
+    {"args":["external-resources/available","POST"],"result":null},
+    {"args":["external-resources/available","PATCH"],"result":null},
+    {"args":["external-resources/available","PUT"],"result":null},
+    {"args":["external-resources/available","DELETE"],"result":null},
+    {"args":["external-resources/available","HEAD"],"result":null},
+    {"args":["external-resources/available","OPTIONS"],"result":null},
     {"args":["projects/e36a7e53-938f-4c8a-b75a-af9c7331711a/external-resources","GET"],"result":[]},
     {"args":["projects/e36a7e53-938f-4c8a-b75a-af9c7331711a/external-resources","POST"],"result":[]},
     {"args":["projects/e36a7e53-938f-4c8a-b75a-af9c7331711a/external-resources","PATCH"],"result":null},

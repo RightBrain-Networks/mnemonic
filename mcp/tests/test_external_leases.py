@@ -20,9 +20,42 @@ LEASE = {
 }
 RESOURCE = {
     "id": RESOURCE_ID, "project_id": PROJECT_ID, "name": "pytest workers", "capacity": 16,
+    "description": "Reserve one unit per worker.\nRelease it after the run.",
     "minimum_minutes": 10, "default_minutes": 15, "maximum_minutes": 120,
     "available": 8, "leases": [LEASE],
 }
+
+
+async def test_orientation_links_to_project_scoped_resource_help(settings):
+    paths = []
+
+    def handler(request):
+        assert request.method == "GET"
+        paths.append(request.url.path)
+        if request.url.path == "/api/v1/external-resources/available":
+            return httpx.Response(200, json={"truncated": True, "items": [{
+                "project_id": PROJECT_ID, "id": RESOURCE_ID, "project_slug": "test-infra",
+                "name": RESOURCE["name"],
+                "capacity": 16, "available": 8,
+            }]})
+        assert request.url.path == f"{BASE}/{RESOURCE_ID}"
+        return httpx.Response(200, json=RESOURCE)
+
+    server = adapter(settings, handler)
+    topic = f"external_resource {PROJECT_ID} {RESOURCE_ID}"
+    orientation = (await server.call_tool("session_init", {}))[0].text
+    assert "Available external resources" in orientation
+    assert '"pytest workers" (test-infra), 8/16 units free' in orientation
+    assert f'help({{"topic":"{topic}"}})' in orientation
+    assert "full catalog" in orientation
+    assert "Reserve one unit" not in orientation
+    assert ["/api/v1/external-resources/available"] == paths
+    help_page = (await server.call_tool("help", {"topic": topic}))[0].text
+    assert help_page.endswith(RESOURCE["description"])
+    assert paths[-1] == f"{BASE}/{RESOURCE_ID}"
+    syntax = (await server.call_tool("help", {"topic": "external_resource bad-id"}))[0].text
+    assert "external_resource <project_id> <resource_id>" in syntax
+    assert len(paths) == 2
 
 
 async def test_status_excludes_private_capabilities(settings):

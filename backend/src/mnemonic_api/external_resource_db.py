@@ -28,6 +28,10 @@ def resource_elements() -> tuple:
     )
 
 
+def description_column() -> sa.Column[str]:
+    return sa.Column("description", sa.String(4000), nullable=False, server_default="")
+
+
 def lease_elements() -> tuple:
     return (
         sa.Column("id", sa.Uuid(), primary_key=True),

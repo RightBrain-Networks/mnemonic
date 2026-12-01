@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, ConfigDict, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from mnemonic_api.schemas import (
@@ -14,15 +14,21 @@ from mnemonic_api.schemas import (
     LeaseSettingsRead,
     LeaseToken,
     SessionID,
+    Slug,
     Title,
     _reject_explicit_null,
+    no_nul,
 )
 
+AVAILABLE_RESOURCE_LIMIT = 20
+
+type ResourceDescription = Annotated[str, Field(max_length=4000), AfterValidator(no_nul)]
 type ResourceQuantity = Annotated[int, Field(strict=True, ge=1, le=4294967295)]
 
 
 class ExternalResourceDefinition(LeaseSettingsRead):
     name: Title
+    description: ResourceDescription = ""
     capacity: ResourceQuantity
 
 
@@ -41,6 +47,8 @@ class ExternalLeaseRead(APIModel):
 
 
 class ExternalResourceRead(ExternalResourceDefinition):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     id: UUID
     project_id: UUID
     available: int = Field(ge=0, le=4294967295)
@@ -61,6 +69,20 @@ class ExternalResourceRead(ExternalResourceDefinition):
 class ExternalResourceList(APIModel):
     project_id: UUID
     items: list[ExternalResourceRead]
+
+
+class AvailableExternalResource(APIModel):
+    id: UUID
+    project_id: UUID
+    project_slug: Slug
+    name: Title
+    capacity: ResourceQuantity
+    available: ResourceQuantity
+
+
+class AvailableExternalResourceSummary(APIModel):
+    items: list[AvailableExternalResource] = Field(max_length=AVAILABLE_RESOURCE_LIMIT)
+    truncated: bool
 
 
 class ExternalLeaseClaim(APIModel):

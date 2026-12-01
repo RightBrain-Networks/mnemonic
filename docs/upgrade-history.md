@@ -6,6 +6,14 @@ the current startup procedure. Begin with [Upgrade from any release](operations.
 then apply the prerequisites for each boundary your database crosses. No command here
 authorizes a production interruption or a downgrade.
 
+## External resource descriptions (0.128.0)
+
+Migration `0076_resource_descriptions` adds an optional multiline description to
+external resources. Existing resources start with a blank description. Deploy the
+matching API, worker, MCP server and dashboard together. Existing resource
+operation receipts retain their original response shape. No configuration change
+is required.
+
 ## Configurable progress event bodies (0.127.0)
 
 Migration `0075_progress_body_limit` replaces the body check on `work_events`.

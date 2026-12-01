@@ -2434,6 +2434,73 @@
         "minItems": 1,
         "type": "array"
       },
+      "AvailableExternalResource": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "$ref": "#/components/schemas/ResourceQuantity"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/ResourceQuantity"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_slug": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Project Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "project_slug",
+          "name",
+          "capacity",
+          "available"
+        ],
+        "title": "AvailableExternalResource",
+        "type": "object"
+      },
+      "AvailableExternalResourceSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AvailableExternalResource"
+            },
+            "maxItems": 20,
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "AvailableExternalResourceSummary",
+        "type": "object"
+      },
       "CacheRefresh": {
         "additionalProperties": false,
         "properties": {
@@ -10212,6 +10279,10 @@
             "title": "Default Minutes",
             "type": "integer"
           },
+          "description": {
+            "$ref": "#/components/schemas/ResourceDescription",
+            "default": ""
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -10253,6 +10324,7 @@
           "minimum_minutes",
           "maximum_minutes",
           "name",
+          "description",
           "capacity",
           "id",
           "project_id",
@@ -17184,6 +17256,10 @@
         ],
         "title": "RepositoryRange",
         "type": "object"
+      },
+      "ResourceDescription": {
+        "maxLength": 4000,
+        "type": "string"
       },
       "ResourceQuantity": {
         "maximum": 4294967295.0,
@@ -25038,7 +25114,7 @@
   "info": {
     "description": "Durable project-scoped work with immutable agent checkpoints.",
     "title": "Mnemonic API",
-    "version": "0.127.0"
+    "version": "0.128.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -25063,6 +25139,29 @@
           }
         ],
         "summary": "Get Artifact Status"
+      }
+    },
+    "/api/v1/external-resources/available": {
+      "get": {
+        "operationId": "available_external_resources_api_v1_external_resources_available_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableExternalResourceSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Available External Resources"
       }
     },
     "/api/v1/projects": {

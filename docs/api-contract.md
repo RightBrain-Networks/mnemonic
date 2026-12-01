@@ -1,13 +1,19 @@
 # Mnemonic API contract
 
-MCP `session_init()` returns local product orientation, terminology, intent routes,
-and the registered command catalog without API requests or persisted session state.
+MCP `session_init()` returns product orientation, terminology, intent routes,
+the registered command catalog, and a cross-project availability snapshot without
+persisting session state. The snapshot comes from `GET /external-resources/available`,
+lists up to 20 resources with free units, and includes a targeted MCP
+`help(topic="external_resource <project_id> <resource_id>")` call for each result.
+The help topic reads the resource's current description from its project-scoped
+detail route. The dashboard's Description textarea accepts up to 4,000 Unicode
+characters. For resource edits, omission preserves the current description and an
+empty string clears it.
 For startup policy, MCP `get_project(project_id, settings_only=true)` uses
 `GET /projects/{project_id}/overview?settings_only=true` and returns only
 `{project_id, settings}`. It excludes authored prompts and aggregate queries;
 omitting the flag preserves the full overview response. Command requirements and
 examples are available through MCP `help`; see [agent onboarding](agents.md).
-These additions require no migration or new configuration.
 
 Project priority guidance has a dedicated `GET /projects/{project_id}/priority-rubric`
 read, returning `{project_id, content, revision}`. Dashboard humans edit the exact

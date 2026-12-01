@@ -182,6 +182,8 @@ def test_transcript_response_contracts_match_the_current_api():
 
 def test_external_resource_models_match_machine_responses():
     from mnemonic_mcp.external_lease_tools import (
+        AvailableExternalResource,
+        AvailableExternalResourceSummary,
         ExternalLease,
         ExternalLeaseClaim,
         ExternalLeaseRelease,
@@ -191,6 +193,8 @@ def test_external_resource_models_match_machine_responses():
 
     components = json.loads((REPOSITORY_ROOT / "docs/openapi.json").read_text())["components"]["schemas"]
     for model, component in [
+        (AvailableExternalResource, "AvailableExternalResource"),
+        (AvailableExternalResourceSummary, "AvailableExternalResourceSummary"),
         (ExternalResourceList, "ExternalResourceList"), (ExternalResource, "ExternalResourceRead"),
         (ExternalLease, "ExternalLeaseRead"), (ExternalLeaseClaim, "ExternalLeaseClaimReceipt"),
         (ExternalLeaseRelease, "ExternalLeaseReleased"),

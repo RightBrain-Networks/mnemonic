@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/display-time";
 import {
-  decodeResource, decodeResources, MAX_RESOURCE_CAPACITY, parseResourceDraft,
+  decodeResource, decodeResources, MAX_RESOURCE_CAPACITY, MAX_RESOURCE_DESCRIPTION, parseResourceDraft,
   type ExternalResource, type ResourceDefinition, type ResourceDraft, type ResourceLease
 } from "@/lib/external-resources";
 import { earliestLeaseExpiry, scheduleLeaseExpiryRefresh } from "@/lib/lease-refresh";
@@ -22,7 +22,8 @@ type Action = {
 type Editor = { id?: string; draft: ResourceDraft };
 
 function editor(resource?: ExternalResource): Editor {
-  return { id: resource?.id, draft: { name: resource?.name ?? "", capacity: String(resource?.capacity ?? 1),
+  return { id: resource?.id, draft: {
+    name: resource?.name ?? "", description: resource?.description ?? "", capacity: String(resource?.capacity ?? 1),
     minimum_minutes: String(resource?.minimum_minutes ?? 10), default_minutes: String(resource?.default_minutes ?? 15),
     maximum_minutes: String(resource?.maximum_minutes ?? 120) } };
 }
@@ -125,6 +126,9 @@ export default function ExternalLeases({ projectId, onPendingChange }: {
       {editing && <form className="external-resource-editor form-stack" aria-label={editing.id ? "Edit resource" : "New resource"} onSubmit={save}>
         <label className="field">Resource name<input required autoFocus maxLength={200} value={editing.draft.name} disabled={disabled}
           onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, name: event.target.value } })} /></label>
+        <label className="field">Description<textarea rows={4} maxLength={MAX_RESOURCE_DESCRIPTION}
+          value={editing.draft.description} disabled={disabled}
+          onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, description: event.target.value } })} /></label>
         <div className="work-lease-fields">{([
           ["capacity", "Total units", MAX_RESOURCE_CAPACITY], ["minimum_minutes", "Minimum (minutes)", MAX_LEASE_MINUTES],
           ["default_minutes", "Default (minutes)", MAX_LEASE_MINUTES], ["maximum_minutes", "Maximum (minutes)", MAX_LEASE_MINUTES]
