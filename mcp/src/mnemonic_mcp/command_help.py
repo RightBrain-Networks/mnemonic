@@ -69,10 +69,8 @@ async def _resource_help(api: MnemonicAPI, parts: list[str]) -> str:
 def _index(tools: dict[str, Tool]) -> str:
     lines = [
         "Mnemonic commands",
-        "Call session_init() for orientation, a glossary and one-sentence command descriptions.",
-        'Call help({"topic":"<command>"}) for arguments; append usage for workflow,',
-        'field names to drill down, or schema for full JSON Schema. Example:',
-        'help({"topic":"complete_work completion_evidence artifact_references"})',
+        "Call session_init() for orientation.",
+        'help({"topic":"<command>"}) lists arguments. Append usage, details, field names, or schema.',
         _RESOURCE_HELP_USAGE,
     ]
     lines += [group + ": " + ", ".join(name for name, _ in entries)
