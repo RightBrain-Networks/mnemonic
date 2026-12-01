@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import AfterValidator, ConfigDict, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from mnemonic_api.schemas import (
@@ -47,6 +47,8 @@ class ExternalLeaseRead(APIModel):
 
 
 class ExternalResourceRead(ExternalResourceDefinition):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     id: UUID
     project_id: UUID
     available: int = Field(ge=0, le=4294967295)

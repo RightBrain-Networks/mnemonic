@@ -10324,6 +10324,7 @@
           "minimum_minutes",
           "maximum_minutes",
           "name",
+          "description",
           "capacity",
           "id",
           "project_id",
