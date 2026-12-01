@@ -221,7 +221,7 @@ def register_help_tool(
 ) -> None:
     @server.tool(
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
-                                    idempotentHint=True, openWorldHint=api is not None),
+                                    idempotentHint=True, openWorldHint=False),
         structured_output=False,
     )
     async def help(topic: Annotated[str, Field(max_length=400)] = "") -> str:

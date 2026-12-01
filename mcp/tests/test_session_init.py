@@ -38,7 +38,7 @@ async def test_orientation_is_no_argument_and_survives_an_unavailable_summary(se
     assert tool.annotations.readOnlyHint is True
     assert tool.annotations.destructiveHint is False
     assert tool.annotations.idempotentHint is True
-    assert tool.annotations.openWorldHint is True
+    assert tool.annotations.openWorldHint is False
 
     content = await server.call_tool("session_init", {})
     assert len(content) == 1

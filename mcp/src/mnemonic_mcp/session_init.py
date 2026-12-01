@@ -117,7 +117,7 @@ def render_session_init(
 def register_session_init_tool(server: FastMCP, api: MnemonicAPI) -> None:
     @server.tool(
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
-                                    idempotentHint=True, openWorldHint=True),
+                                    idempotentHint=True, openWorldHint=False),
         structured_output=False,
     )
     async def session_init() -> str:
