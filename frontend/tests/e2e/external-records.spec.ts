@@ -62,13 +62,14 @@ test("external references appear only in detail and ordered edits can clear them
     if (request.method() === "PATCH" && request.url().includes("/work-items/")) replacements.push(request.postDataJSON().external_references);
   });
   await pane.getByRole("button", { name: "Save changes" }).click();
-  await expect(pane.getByRole("button", { name: "Edit work item" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Work item saved." })).toBeVisible();
   expect((replacements[0] as Array<{ kind: string }>)[0]!.kind).toBe("references");
   await pane.getByRole("button", { name: "Edit work item" }).click();
   await pane.getByRole("button", { name: "Remove reference 2" }).click();
   await pane.getByRole("button", { name: "Remove reference 1" }).click();
   await pane.getByRole("button", { name: "Save changes" }).click();
-  await expect(pane.getByRole("button", { name: "Edit work item" })).toBeVisible();
+  await expect(pane.locator(".detail-reconciliation-frame")).toHaveAttribute("aria-busy", "false");
+  await expect(pane.getByRole("button", { name: "Save changes" })).toHaveCount(0);
   expect(replacements.at(-1)).toEqual([]);
   await expect(pane.locator(".detail-summary + .external-reference-list")).toHaveCount(0);
   const activity = await openTab(pane, "Activity");

@@ -76,7 +76,7 @@ export function useWorkQueuePages(input: WorkQueuePagesInput): WorkQueuePages {
   const reviews = useReviewQueuePages(input, reviewsEnabled);
   const items = combineQueuePages(work.items, reviews.items, { sort: input.sort,
     pins: input.pinnedWorkItemIds, workHasMore: work.hasMore, reviewsHaveMore: reviews.hasMore,
-    semanticSearch: Boolean(input.search.trim() && input.semantic) });
+    flatSearch: work.flatSearch, semanticSearch: Boolean(input.search.trim() && input.semantic) });
   const retry = () => { work.retry(); reviews.retry(); };
   const loadMore = () => { work.loadMore(); reviews.loadMore(); };
   return { ...work, items, total: work.total === null || reviews.total === null ? null : work.total + reviews.total,

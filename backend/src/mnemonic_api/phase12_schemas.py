@@ -257,7 +257,7 @@ class JobCompletionReportEnvelope(Phase12Model):
 
 class JobCompletionReportDetailEnvelope(JobCompletionReportEnvelope):
     # Intentional narrowing: the detail envelope always carries the full report.
-    report: JobCompletionReportDetailRead  # ty: ignore[invalid-mutable-override]
+    report: JobCompletionReportDetailRead  # ty: ignore[incompatible-mutable-override]
 
 
 class JobCompletionReportPage(Phase12Model):

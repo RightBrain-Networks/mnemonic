@@ -258,10 +258,7 @@ test("a human can move work through every manual status", async ({ page }, testI
   ]);
   await expect(returned.getByRole("menuitem", { name: `Pending ${title}` })).toHaveCount(0);
   await expect(returned.getByRole("menuitem", { name: `Active ${title}` })).toHaveCount(0);
-  await pendingChooser.click();
-  const pendingAgain = await selectWork(page, title);
-  await pendingAgain.getByRole("button", { name: `Choose an action for ${title}` }).click();
-  await pendingAgain.getByRole("menuitem", { name: `Won’t Do ${title}` }).click();
+  await returned.getByRole("menuitem", { name: `Won’t Do ${title}` }).click();
   await expect(page.locator(".toast")).toContainText("is Won’t Do");
   await expect(card).toHaveCount(0);
 
