@@ -8,16 +8,18 @@ GUIDES: dict[str, tuple[str, str, str]] = {
     **KNOWLEDGE_GUIDES,
     "session_init": ("Help", "Learn what Mnemonic does and find the commands for your task.",
                      ("Call without arguments for product orientation, terminology and the complete "
-                      "command catalog. Then resolve the selected project and call get_project "
-                      "with settings_only=true. This local read registers no session and performs "
-                      "no project reads or writes; repeat when orientation is missing from context.")),
+                      "command catalog, plus a snapshot of external resources with free units. "
+                      "Follow the resource's help call for its description. Then resolve the "
+                      "selected project and call get_project with settings_only=true. "
+                      "This read registers no session and changes no state.")),
     "generate_uuid": ("Help", "Mint one random UUID for use with Mnemonic.",
                       ("Takes no arguments and stores nothing. Each call returns a new UUIDv4. "
                       "Use it when an ID must be retained before a call. Fresh writes and claims "
                       "already generate omitted retry IDs. This cannot recover a lost ID.")),
     "help": ("Help", "Discover commands, usage, fields, and schemas.",
              ('Call help({}) for the index. Set topic to a command, then append usage, field names, '
-             'or schema. Example: {"topic":"complete_work completion_evidence artifact_references"}.')),
+             'or schema. For a resource description use topic="external_resource <project_id> '
+             '<resource_id>".')),
     "list_projects": ("Projects", "Find a project ID.", "Browse projects before choosing a scope."),
     "list_tags": ("Projects", "Read the human-managed tag catalog in menu order.",
                   ("Before creating work, read tag descriptions and select suitable existing names, "
@@ -109,7 +111,9 @@ GUIDES: dict[str, tuple[str, str, str]] = {
                                 ("Page evidence with the returned cursor. Evidence is an assertion, "
                                 "not independent proof of correctness.")),
     "list_external_resources": ("External leases", "See resource capacity, availability and current holders.",
-                                "Find the resource ID and read its minimum, default and maximum lease minutes."),
+                                ("Find the resource ID and read its minimum, default and maximum lease "
+                                 'minutes. Use help(topic="external_resource <project_id> '
+                                 '<resource_id>") for the resource description.')),
     "claim_external_lease": ("External leases", "Reserve units of a shared external resource.",
                              ("Supply the available quantity needed, your client and native session ID. "
                               "Each session can hold one lease per resource. Keep the returned lease ID "

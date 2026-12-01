@@ -1,20 +1,26 @@
-"""Local orientation without creating sessions or reading project state."""
+"""Read-only orientation with a snapshot of available external resources."""
 
+import asyncio
+import json
 from collections.abc import Mapping
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import Tool, ToolAnnotations
 
 from . import __version__
+from .api import MnemonicAPI
 from .command_catalog import command_groups
+from .command_help import resource_help_call
+from .external_lease_tools import AvailableExternalResourceSummary, available_resource_summary
 
 ORIENTATION_MAX_BYTES = 16384
 
 _INTRO = (
     "Mnemonic preserves project work and knowledge across agent sessions: work items, "
     "decisions, artifacts and searchable transcripts. Leases coordinate concurrent agents; "
-    "checkpoints and events retain context and outcomes. This orientation is a local reference "
-    "read: it creates no session, selects no project and changes no state."
+    "checkpoints and events retain context and outcomes. Orientation creates no session, "
+    "selects no project and changes no state."
 )
 _GLOSSARY = (
     ("Project", "A scope for work, knowledge, files and project settings."),
@@ -65,7 +71,34 @@ _NAVIGATION = (
 )
 
 
-def render_session_init(tools: Mapping[str, Tool]) -> str:
+def _resource_section(summary: AvailableExternalResourceSummary | None, budget: int) -> str:
+    lines = ["", "", "Available external resources"]
+    if summary is None:
+        lines.append("Availability is temporarily unavailable. Use list_external_resources(project_id).")
+    elif not summary.items:
+        lines.append("No external resources currently have free units.")
+    else:
+        lines.append("For a description, use the help call next to the resource.")
+        more = "Use list_external_resources(project_id) for the full catalog of a project."
+        for resource in summary.items:
+            name = json.dumps(resource.name, ensure_ascii=False)
+            entry = (
+                f"- {name} ({resource.project_slug}), {resource.available}/{resource.capacity} "
+                f"units free. {resource_help_call(resource.project_id, resource.id)}"
+            )
+            if len("\n".join((*lines, entry, more)).encode("utf-8")) > budget:
+                lines.append(more)
+                break
+            lines.append(entry)
+        else:
+            if summary.truncated:
+                lines.append(more)
+    return "\n".join(lines)
+
+
+def render_session_init(
+    tools: Mapping[str, Tool], summary: AvailableExternalResourceSummary | None = None,
+) -> str:
     lines = [f"Mnemonic orientation ({__version__})", _INTRO, "", "Glossary"]
     lines.extend(f"{term}: {meaning}" for term, meaning in _GLOSSARY)
     lines += ["", "Choose by intent"]
@@ -75,18 +108,24 @@ def render_session_init(tools: Mapping[str, Tool]) -> str:
         lines += ["", group]
         lines.extend(f"- {name}: {summary}" for name, summary in entries)
     result = "\n".join(lines)
-    if len(result.encode("utf-8")) > ORIENTATION_MAX_BYTES:
+    resources = _resource_section(summary, ORIENTATION_MAX_BYTES - len(result.encode("utf-8")))
+    if len((result + resources).encode("utf-8")) > ORIENTATION_MAX_BYTES:
         raise ValueError("Orientation exceeds its bounded catalog budget; shorten command summaries.")
-    return result
+    return result + resources
 
 
-def register_session_init_tool(server: FastMCP) -> None:
+def register_session_init_tool(server: FastMCP, api: MnemonicAPI) -> None:
     @server.tool(
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
-                                    idempotentHint=True, openWorldHint=False),
+                                    idempotentHint=True, openWorldHint=True),
         structured_output=False,
     )
     async def session_init() -> str:
-        """Read local Mnemonic orientation, vocabulary, command catalog and help navigation. No arguments, project reads, API requests, initialization state or authorization changes. Call when unfamiliar with the service or after losing orientation; repeating it is optional. Use get_project(settings_only=true) for a selected project's identity and runtime settings, or list_projects when selection is needed. Detailed command contracts remain in help."""
+        """Read Mnemonic orientation, the command catalog and available external resource capacity. No arguments, initialization state or authorization changes. Call when unfamiliar with the service or after losing orientation; repeating it is optional. Use get_project(settings_only=true) for a selected project's identity and runtime settings, or list_projects when selection is needed. Detailed command contracts remain in help."""
         tools = {tool.name: tool for tool in await server.list_tools()}
-        return render_session_init(tools)
+        try:
+            async with asyncio.timeout(2):
+                summary = await available_resource_summary(api)
+        except (ToolError, TimeoutError):
+            summary = None
+        return render_session_init(tools, summary)

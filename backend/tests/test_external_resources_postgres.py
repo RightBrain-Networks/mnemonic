@@ -221,6 +221,55 @@ def test_independent_resources_and_current_renewal_policy(api, paths):
     assert renewed.json()["expires_at"] > first["expires_at"]
 
 
+def test_description_and_availability_summary(api, paths, project):
+    agent, human = paths
+    description = "Reserve one unit per worker.\nRelease it when the run finishes."
+    body = operation(**DEFINITION, description=description)
+    saved = api.put(human, headers=HEADERS, json=body)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["description"] == description
+    assert api.put(human, headers=HEADERS, json=body).json() == saved.json()
+    assert api.put(human, headers=HEADERS, json={**body, "description": ""}).status_code == 409
+    omitted = api.put(human, headers=HEADERS, json=operation(**DEFINITION))
+    assert omitted.json()["description"] == description
+
+    assert api.post(agent + "/claim", json=reservation(8)).status_code == 200
+    summary = "/api/v1/external-resources/available"
+    assert api.get(summary).json() == {"items": [{
+        "id": saved.json()["id"], "project_id": project["id"], "project_slug": project["slug"],
+        "name": DEFINITION["name"], "capacity": 16, "available": 8,
+    }], "truncated": False}
+    assert api.get(agent).json()["description"] == description
+    other = api.post(agent + "/claim", json=reservation(8, holder_session_id="other"))
+    assert other.status_code == 200
+    assert api.get(summary).json() == {"items": [], "truncated": False}
+
+    cleared = api.put(human, headers=HEADERS, json=operation(**DEFINITION, description=""))
+    assert cleared.json()["description"] == ""
+    for invalid in (None, "x" * 4001, "\x00"):
+        response = api.put(
+            human, headers=HEADERS, json=operation(**DEFINITION, description=invalid),
+        )
+        assert response.status_code == 400, response.text
+
+
+def test_historical_resource_receipt_preserves_its_response_shape(api, project, postgres_engine):
+    collection = f"/api/mnemonic/projects/{project['id']}/external-resources"
+    body = operation(**DEFINITION)
+    response = api.post(collection, headers=HEADERS, json=body)
+    assert response.status_code == 201, response.text
+    historical = response.json()
+    historical.pop("description")
+    with postgres_engine.begin() as connection:
+        connection.execute(text("ALTER TABLE client_operations DISABLE TRIGGER USER"))
+        connection.execute(text("""
+            UPDATE client_operations SET response_body = response_body - 'description'
+            WHERE client_operation_id = :operation_id
+        """), {"operation_id": body["client_operation_id"]})
+        connection.execute(text("ALTER TABLE client_operations ENABLE TRIGGER USER"))
+    assert api.post(collection, headers=HEADERS, json=body).json() == historical
+
+
 def test_empty_downgrade_restores_exact_previous_catalog(pristine_postgres_engine):
     import runpy
 
@@ -236,7 +285,7 @@ def test_empty_downgrade_restores_exact_previous_catalog(pristine_postgres_engin
         command.downgrade(config, "0073_project_changes")
         assert not any(audit["_catalog_drift"](connection, "0073_project_changes").values())
         command.upgrade(config, "head")
-        assert not any(audit["_catalog_drift"](connection, "0075_progress_body_limit").values())
+        assert not any(audit["_catalog_drift"](connection, "0076_resource_descriptions").values())
 
 
 def test_replayed_renewal_preserves_historical_result_after_lease_ends(api, paths):

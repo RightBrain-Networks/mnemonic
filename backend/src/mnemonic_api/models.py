@@ -107,11 +107,17 @@ class Project(Base):
 
 
 class ExternalResource(Base):
-    __table__ = Table("external_resources", Base.metadata, *external_resources.resource_elements())
+    __table__ = Table(
+        "external_resources",
+        Base.metadata,
+        *external_resources.resource_elements(),
+        external_resources.description_column(),
+    )
 
     id: Mapped[UUID]
     project_id: Mapped[UUID]
     name: Mapped[str]
+    description: Mapped[str]
     capacity: Mapped[int]
     minimum_minutes: Mapped[int]
     default_minutes: Mapped[int]

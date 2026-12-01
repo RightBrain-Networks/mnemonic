@@ -8,7 +8,9 @@ are optional shortcuts and helper packages.
 
 1. Call `session_init()` when its orientation is missing from the current
    conversation. It takes no arguments and returns vocabulary, command routes,
-   and a command catalog. It does not register a session or select a project.
+   a command catalog, and a bounded cross-project snapshot of external resources
+   with free units. Follow the help call next to a resource to read its description.
+   Orientation does not register a session or select a project.
 2. If the project is not already established, call `list_projects` and select it
    from the user's context. An empty list is valid; do not guess an identity.
 3. Call `get_project(project_id, settings_only=true)` for the selected project's
@@ -33,6 +35,7 @@ not start transcript capture.
 | Find saved work and evidence | `search usage` |
 | Read selected work | `recall_work usage` |
 | Claim authorized implementation or a review | `claim_work usage` |
+| Reserve a shared external resource | `list_external_resources usage` or `claim_external_lease usage` |
 | Save a new objective or progress | `create_work usage`, `add_checkpoint usage`, or `append_event usage` |
 | Read or revise decisions | `decision_get usage` or `decision_put usage` |
 | Ask for a durable human decision | `request_human_input usage` |

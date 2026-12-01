@@ -9,6 +9,7 @@ from mnemonic_api.application.guards import reject_lease_operation_query
 from mnemonic_api.application.mutations import run_registered_mutation
 from mnemonic_api.database import Database
 from mnemonic_api.external_resource_schemas import (
+    AvailableExternalResourceSummary,
     ExternalLeaseClaim,
     ExternalLeaseClaimReceipt,
     ExternalLeaseRead,
@@ -29,6 +30,11 @@ RESOURCE = BASE + "/{resource_id}"
 LEASE = RESOURCE + "/leases/{lease_id}"
 router = APIRouter(dependencies=[Depends(reject_lease_operation_query)])
 browser_mutations = APIRouter()
+
+
+@router.get("/external-resources/available", response_model=AvailableExternalResourceSummary)
+def available_external_resources(database: Database) -> AvailableExternalResourceSummary:
+    return resources.summarize_available_resources(database)
 
 
 @router.get(BASE, response_model=ExternalResourceList)

@@ -1,4 +1,4 @@
-"""Local orientation stays complete, bounded and independent of project access."""
+"""Orientation stays bounded and command help stays locally available."""
 
 import re
 
@@ -18,16 +18,18 @@ from mnemonic_mcp.server import build_server
 from mnemonic_mcp.session_init import ORIENTATION_MAX_BYTES, render_session_init
 
 
-def reject_http(request):
-    pytest.fail("Session orientation and command help must not reach the API")
+def unavailable_summary(request):
+    assert request.method == "GET"
+    assert request.url.path == "/api/v1/external-resources/available"
+    return httpx.Response(503)
 
 
 @pytest.fixture
 def server(settings):
-    return build_server(settings, MnemonicAPI(settings, httpx.MockTransport(reject_http)))
+    return build_server(settings, MnemonicAPI(settings, httpx.MockTransport(unavailable_summary)))
 
 
-async def test_orientation_is_no_argument_local_read_only_plain_text(server):
+async def test_orientation_is_no_argument_and_survives_an_unavailable_summary(server):
     tools = {tool.name: tool for tool in await server.list_tools()}
     tool = tools["session_init"]
     assert tool.inputSchema["properties"] == {}
@@ -36,7 +38,7 @@ async def test_orientation_is_no_argument_local_read_only_plain_text(server):
     assert tool.annotations.readOnlyHint is True
     assert tool.annotations.destructiveHint is False
     assert tool.annotations.idempotentHint is True
-    assert tool.annotations.openWorldHint is False
+    assert tool.annotations.openWorldHint is True
 
     content = await server.call_tool("session_init", {})
     assert len(content) == 1
@@ -45,6 +47,7 @@ async def test_orientation_is_no_argument_local_read_only_plain_text(server):
     assert page == render_session_init(tools)
     assert page == (await server.call_tool("session_init", {}))[0].text
     assert __version__ in page
+    assert "Availability is temporarily unavailable" in page
     assert len(page.encode("utf-8")) <= ORIENTATION_MAX_BYTES
     assert '"$defs"' not in page and '"properties"' not in page
     with pytest.raises(ToolError, match="extra_forbidden"):

@@ -1765,7 +1765,11 @@ async def check(args: argparse.Namespace, key: str) -> None:
                     not orientation.isError and orientation.structuredContent is None
                     and len(orientation.content) == 1
                     and "query_activity" in getattr(orientation.content[0], "text", "")
-                    and "settings_only=true" in getattr(orientation.content[0], "text", ""),
+                    and "settings_only=true" in getattr(orientation.content[0], "text", "")
+                    and "Available external resources" in getattr(orientation.content[0], "text", "")
+                    and "Availability is temporarily unavailable" not in getattr(
+                        orientation.content[0], "text", "",
+                    ),
                     "MCP session_init must return a single read-only orientation document.",
                 )
                 await tool(session, "list_projects", {})

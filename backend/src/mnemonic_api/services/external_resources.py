@@ -5,11 +5,14 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import BigInteger, and_, cast, func, select, update
 from sqlalchemy.orm import Session
 
 from mnemonic_api.errors import ApplicationError, client_operation_secret_echo, conflict, not_found
 from mnemonic_api.external_resource_schemas import (
+    AVAILABLE_RESOURCE_LIMIT,
+    AvailableExternalResource,
+    AvailableExternalResourceSummary,
     ExternalLeaseClaim,
     ExternalLeaseClaimReceipt,
     ExternalLeaseRead,
@@ -77,6 +80,38 @@ def list_resources(
             row.leases.append(ExternalLeaseRead.model_validate(lease))
             row.available -= lease.quantity
     return ExternalResourceList(project_id=project_id, items=list(items.values()))
+
+
+def summarize_available_resources(database: Session) -> AvailableExternalResourceSummary:
+    used = (
+        select(func.sum(ExternalResourceLease.quantity))
+        .where(
+            ExternalResourceLease.resource_id == ExternalResource.id,
+            ExternalResourceLease.ended_at.is_(None),
+            ExternalResourceLease.expires_at > func.statement_timestamp(),
+        )
+        .scalar_subquery()
+    )
+    available = ExternalResource.capacity - func.coalesce(used, 0)
+    rows = database.execute(
+        select(
+            ExternalResource.id,
+            ExternalResource.project_id,
+            Project.slug.label("project_slug"),
+            ExternalResource.name,
+            ExternalResource.capacity,
+            cast(available, BigInteger).label("available"),
+        )
+        .join(Project, Project.id == ExternalResource.project_id)
+        .where(available > 0)
+        .order_by(Project.slug, ExternalResource.name, ExternalResource.id)
+        .limit(AVAILABLE_RESOURCE_LIMIT + 1)
+    ).mappings().all()
+    return AvailableExternalResourceSummary(
+        items=[AvailableExternalResource.model_validate(row)
+               for row in rows[:AVAILABLE_RESOURCE_LIMIT]],
+        truncated=len(rows) > AVAILABLE_RESOURCE_LIMIT,
+    )
 
 
 def get_resource(database: Session, project_id: UUID, resource_id: UUID) -> ExternalResourceRead:
@@ -169,7 +204,8 @@ def save_resource(
         resource = _resource(database, project_id, resource_id)
         _expire(database, resource, database_now(database))
         _check_capacity(_used(database, resource.id), payload.capacity)
-    for name in ExternalResourceDefinition.model_fields:
+    fields = ExternalResourceDefinition.model_fields.keys() & payload.model_fields_set
+    for name in fields:
         setattr(resource, name, getattr(payload, name))
     database.flush()
     return get_resource(database, project_id, resource.id)
@@ -335,9 +371,12 @@ def response_matches(
         return (
             result.project_id == project_id
             and str(result.id) == target.get("resource_id", str(result.id))
+            and ("description" not in payload.model_fields_set
+                 or "description" in result.model_fields_set)
             and all(
                 getattr(result, key) == getattr(payload, key)
                 for key in ExternalResourceDefinition.model_fields
+                if key in payload.model_fields_set
             )
         )
     if isinstance(result, ExternalLeaseRead) and isinstance(payload, ExternalLeaseRenew):

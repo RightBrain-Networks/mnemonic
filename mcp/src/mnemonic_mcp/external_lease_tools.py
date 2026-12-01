@@ -4,7 +4,7 @@ from typing import Annotated, Literal, Self, cast
 from uuid import UUID
 
 from mcp.server.fastmcp import FastMCP
-from pydantic import Field, StrictInt, model_validator
+from pydantic import AfterValidator, Field, StrictInt, model_validator
 from pydantic.experimental.missing_sentinel import MISSING
 
 from .api import MnemonicAPI, TransportEffect
@@ -39,10 +39,18 @@ class ExternalLeaseClaim(ExternalLease):
     lease_token: Annotated[str, Field(min_length=1, max_length=200, repr=False)]
 
 
+def _description_text(value: str) -> str:
+    value.encode("utf-8")
+    if "\x00" in value:
+        raise ValueError("Resource descriptions cannot contain NUL characters.")
+    return value
+
+
 class ExternalResource(LeaseSettingsRead):
     id: UUID
     project_id: UUID
     name: TitleEventText
+    description: Annotated[str, Field(max_length=4000), AfterValidator(_description_text)]
     capacity: Quantity
     available: Annotated[StrictInt, Field(ge=0, le=4_294_967_295)]
     leases: list[ExternalLease]
@@ -70,6 +78,50 @@ class ExternalResourceList(Phase12Wire):
         if any(item.project_id != self.project_id for item in self.items):
             raise ValueError("Resource belongs to a different project.")
         return self
+
+
+class AvailableExternalResource(Phase12Wire):
+    id: UUID
+    project_id: UUID
+    project_slug: Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    name: TitleEventText
+    capacity: Quantity
+    available: Quantity
+
+    @model_validator(mode="after")
+    def validate_availability(self) -> Self:
+        if self.available > self.capacity:
+            raise ValueError("Available units exceed capacity.")
+        return self
+
+
+class AvailableExternalResourceSummary(Phase12Wire):
+    items: Annotated[list[AvailableExternalResource], Field(max_length=20)]
+    truncated: bool
+
+    @model_validator(mode="after")
+    def validate_resources(self) -> Self:
+        validate_unique_rows(self.items, key=lambda item: item.id)
+        return self
+
+
+async def available_resource_summary(api: MnemonicAPI) -> AvailableExternalResourceSummary:
+    return cast(AvailableExternalResourceSummary, await api.request(
+        "GET", "external-resources/available",
+        response_model=AvailableExternalResourceSummary, effect=TransportEffect.SAFE_READ,
+        expected_status_code=200, strict_wire_response=True,
+    ))
+
+
+async def get_resource(api: MnemonicAPI, project_id: UUID, resource_id: UUID) -> ExternalResource:
+    return cast(ExternalResource, await api.request(
+        "GET", f"projects/{project_id}/external-resources/{resource_id}",
+        response_model=ExternalResource, effect=TransportEffect.SAFE_READ,
+        expected_status_code=200, strict_wire_response=True,
+        response_validator=response_matches(ExternalResource, lambda resource: (
+            resource.project_id == project_id and resource.id == resource_id
+        )),
+    ))
 
 
 class ExternalLeaseRelease(Phase12Wire):

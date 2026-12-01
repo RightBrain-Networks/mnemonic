@@ -172,6 +172,9 @@ def test_http_protocol_initialize_list_and_call(settings, work_context):
     seen = []
 
     def handler(request):
+        if request.url.path == "/api/v1/external-resources/available":
+            assert request.method == "GET"
+            return httpx.Response(200, json={"items": [], "truncated": False})
         seen.append(request)
         assert request.url.path == f"/api/v1/projects/{PROJECT_ID}/work-items/{WORK_ID}/context"
         assert dict(request.url.params) == {"recent_limit": "5", "recent_event_limit": "10"}
@@ -184,7 +187,7 @@ def test_http_protocol_initialize_list_and_call(settings, work_context):
         assert initialized.json()["result"]["serverInfo"]["name"] == "Mnemonic"
         assert initialized.json()["result"]["serverInfo"]["version"] == __version__
         instructions = initialized.json()["result"]["instructions"]
-        # Initialization points to one local orientation; no lifecycle procedure is eager-loaded.
+        # The orientation is an explicit tool call, separate from protocol initialization.
         assert len(instructions) <= 900
         assert "session_init()" in instructions
         assert "get_project(project_id, settings_only=true)" in instructions
@@ -199,6 +202,7 @@ def test_http_protocol_initialize_list_and_call(settings, work_context):
         assert not result.get("isError")
         assert len(result["content"]) == 1
         assert "query_activity" in result["content"][0]["text"]
+        assert "No external resources currently have free units." in result["content"][0]["text"]
         assert "structuredContent" not in result
         assert seen == []
         listed = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, headers=JSON_HEADERS)

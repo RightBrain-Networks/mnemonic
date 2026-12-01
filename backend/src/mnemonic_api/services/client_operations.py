@@ -534,6 +534,10 @@ def _canonical_payload(spec: OperationSpec, payload: APIModel) -> dict[str, Any]
     if spec.kind == "request_human_input" and dumped["gate_id"] is None:
         dumped.pop("gate_id")
         dumped.pop("expected_question_version")
+    if spec.kind in {"create_external_resource", "update_external_resource"}:
+        # Omission is distinct from clearing the description and preserves pre-description receipts.
+        if "description" not in payload.model_fields_set:
+            dumped.pop("description")
     if spec.kind == "resolve_human_input" and dumped["expected_question_version"] == 1:
         dumped.pop("expected_question_version")
     return dumped
@@ -896,6 +900,14 @@ def _render_registered_response(
         else:
             typed = spec.response_model.model_validate(validation_value)
         body = typed.model_dump(mode="json")
+        if (
+            stored_snapshot
+            and spec.kind in {"create_external_resource", "update_external_resource"}
+            and isinstance(value, dict)
+            and "description" not in value
+        ):
+            # Pre-description responses retain their exact wire shape on replay.
+            body.pop("description")
         if not isinstance(body, dict):
             raise TypeError("Registered response must serialize to a JSON object")
         if any(body.get(key) != item for key, item in provided_computed.items()):

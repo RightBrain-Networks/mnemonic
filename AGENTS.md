@@ -113,7 +113,7 @@ one-off ID needed before dispatch. Explicit IDs and REST receipts retain their
 contracts; prepared upload intents keep their helper-generated IDs. See
 `docs/automatic-uuids.md`. The tool idempotence hint is false for these calls.
 
-The current application/API/MCP/dashboard release is `0.127.0`, Claude plugin
+The current application/API/MCP/dashboard release is `0.128.0`, Claude plugin
 `0.75.0`, and Alembic head `0075_progress_body_limit`. The catalog is exactly
 85 MCP tools, 27 receipt-protected MCP writes, 43 REST receipt kinds, 35 protected
 browser mutations, 24 work-event types, and three plugin skills. Project priority
@@ -121,8 +121,9 @@ guidance is editable in Settings > Workspace; agents explicitly call
 `get_prompt(project_id, prompt_id="priority-rubric")` when needed. MCP
 `get_project(settings_only=true)` returns only project identity and lease/review policy
 without authored prompts or work queries. The default additionally returns aggregate
-work, Needs Attention, and knowledge-domain summaries. `session_init` is a local,
-read-only orientation and full command index, with no registration or project reads.
+work, Needs Attention, and knowledge-domain summaries. `session_init` is a read-only
+orientation, full command index, and snapshot of external resources with free units.
+It creates no registration. Follow the selected resource's help call for its description.
 Use `get_prompt` with `job-completion-report` and the exact work ID before a
 closeout, retaining its decimal `prompt_revision`; use `request-human-review`
 before authoring or revising Needs Attention prose. All library prompts share
@@ -436,8 +437,10 @@ Incoming related-only citations are required code-impact candidates with capture
 and prerequisites stay context. Historical snapshots without direction retain
 their optional related-only disposition policy; never infer direction retroactively.
 
-External leases reserve project-defined quantities independently of work. Use
-`list_external_resources` for capacity and duration bounds, `claim_external_lease` to
+External leases reserve project-defined quantities independently of work. Dashboard
+resource descriptions are editable under Resources > External Leases. Use
+`help(topic="external_resource <project_id> <resource_id>")` to read the description,
+and `list_external_resources` for capacity and duration bounds, `claim_external_lease` to
 reserve units, `renew_external_lease` to renew or set the total units held, and
 `release_external_lease` to return them. Keep the lease token private. Both
 `get_activity` and `query_activity` include external lease changes.
