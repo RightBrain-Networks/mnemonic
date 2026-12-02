@@ -6,6 +6,7 @@ import logging
 from collections.abc import Iterable, Mapping
 from typing import Any, ClassVar
 
+from anyio import ClosedResourceError
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import AnyFunction, CallToolResult, Icon, TextContent, ToolAnnotations
@@ -540,8 +541,14 @@ class SanitizedFastMCP(FastMCP[Any]):
     async def run_stdio_async(self) -> None:
         """Run through the bounded binary adapter at the pinned FastMCP seam."""
         async with bounded_stdio_server() as (read_stream, write_stream):
-            await self._mcp_server.run(
-                read_stream,
-                write_stream,
-                self._mcp_server.create_initialization_options(),
-            )
+            try:
+                await self._mcp_server.run(
+                    read_stream,
+                    write_stream,
+                    self._mcp_server.create_initialization_options(),
+                )
+            except* ClosedResourceError:
+                # SDK notification handlers can race the write stream closing
+                # after stdin ends. Propagate unexpected closures during a session.
+                if read_stream.statistics().open_send_streams:
+                    raise

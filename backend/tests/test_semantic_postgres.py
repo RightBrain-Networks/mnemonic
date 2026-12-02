@@ -1,8 +1,7 @@
-from time import monotonic
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from mnemonic_api.models import WorkItemEmbedding
@@ -183,22 +182,31 @@ def test_semantic_cache_lock_wait_is_bounded_and_does_not_discard_ranking(
     )
     assert changed.status_code == 201, changed.text
 
-    with Session(postgres_engine) as locker:
-        cache_row = locker.scalar(
-            select(WorkItemEmbedding)
-            .where(WorkItemEmbedding.work_item_id == UUID(target["id"]))
-            .with_for_update()
-        )
-        assert cache_row is not None
-        started_at = monotonic()
-        contended = api.get(
-            path(project), params={"detail": "full", "q": query, "semantic": "true"}
-        )
-        elapsed = monotonic() - started_at
+    sqlstates = []
+
+    def record_database_error(context):
+        sqlstates.append(context.original_exception.sqlstate)
+
+    event.listen(postgres_engine, "handle_error", record_database_error)
+    try:
+        with Session(postgres_engine) as locker:
+            cache_row = locker.scalar(
+                select(WorkItemEmbedding)
+                .where(WorkItemEmbedding.work_item_id == UUID(target["id"]))
+                .with_for_update()
+            )
+            assert cache_row is not None
+            contended = api.get(
+                path(project), params={"detail": "full", "q": query, "semantic": "true"}
+            )
+    finally:
+        event.remove(postgres_engine, "handle_error", record_database_error)
 
     assert contended.status_code == 200, contended.text
     assert contended.json()["items"][0]["summary"]["work_item"]["id"] == target["id"]
-    assert elapsed < 1.0
+    # PostgreSQL aborted the cache write at lock_timeout while the row was
+    # still locked. The statement watchdog would report a different SQLSTATE.
+    assert sqlstates == ["55P03"]
     assert [len(batch) for batch in embedder.document_batches] == [1, 1]
 
 

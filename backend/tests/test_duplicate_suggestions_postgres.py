@@ -932,6 +932,7 @@ def _lexical_plan_population(api, project, postgres_engine, population, statisti
 @pytest.mark.parametrize(("statistics", "prefer_scans"), [
     ("unanalyzed", False), ("analyzed", False),
     ("stale-project", False), ("stale-project", True),
+    ("stale-checkpoints", False),
 ])
 def test_large_lexical_selection_avoids_quadratic_row_comparisons(
     api, project, postgres_engine, statistics, prefer_scans,
@@ -939,6 +940,13 @@ def test_large_lexical_selection_avoids_quadratic_row_comparisons(
     population = 10_001
     _lexical_plan_population(api, project, postgres_engine, population, statistics)
     with postgres_engine.connect() as connection:
+        if statistics == "stale-checkpoints":
+            # Simulate statistics from a corpus whose checkpoints all belonged
+            # to one work item. The actual population has one per item.
+            connection.execute(text(
+                "ALTER TABLE checkpoints ALTER COLUMN work_item_id SET (n_distinct = 1)"
+            ))
+            connection.execute(text("ANALYZE checkpoints"))
         if prefer_scans:
             # Keep every join strategy available while making repeated tuple
             # comparisons look cheap under the stale one-row project estimate.

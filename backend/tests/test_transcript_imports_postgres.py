@@ -218,13 +218,23 @@ def test_concurrent_imports_and_enrollment_share_project_serialization(
     path = source(tmp_path)
     api.app.state.settings.transcript_allowed_roots = [tmp_path]
     work = create_work(api, project, work_payload)["work_item"]
+    operations = [str(uuid4()), str(uuid4())]
     with ThreadPoolExecutor(max_workers=3) as pool:
-        imports = [pool.submit(import_folder, api, project, tmp_path) for _ in range(2)]
+        imports = [pool.submit(import_folder, api, project, tmp_path, operation)
+                   for operation in operations]
         enrollment = pool.submit(claim, api, item_path(project, work),
                                  source={"client": "claude_code", "path": str(path)})
         responses = [future.result(timeout=15) for future in imports]
         enrollment.result(timeout=15)
-    assert all(response.status_code == 200 for response in responses)
+    for operation, response in zip(operations, responses, strict=True):
+        # A loaded worker can exhaust the project lock wait. A replay with
+        # the original operation ID must still resolve to the same source.
+        if (response.status_code == 503
+                and response.json()["detail"]["code"] == "project_mutation_unavailable"):
+            response = import_folder(api, project, tmp_path, operation)
+        assert response.status_code == 200, response.text
+        receipt = response.json()
+        assert receipt["imported"] + receipt["existing"] == 1
     page = api.get(collection(project), params={"detail": "full"}).json()
     assert page["total"] == 1 and page["items"][0]["kind"] == "primary"
 

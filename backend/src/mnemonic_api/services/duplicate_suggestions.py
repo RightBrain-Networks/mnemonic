@@ -63,49 +63,56 @@ TS_RANK_NORMALIZATION = 32
 SUGGESTION_TAG_LIMIT = 30
 SUGGESTION_CACHE_LOCK_TIMEOUT_MS = 50
 
-_BOUNDED_TEXT_SQL = """
-SELECT work.id,
-       pg_catalog.left(initial_checkpoint.prompt, :body_chars) AS initial_prompt,
-       COALESCE(array_to_string(work.tags, ' '), '') AS normalized_tags,
-       COALESCE((
-           SELECT pg_catalog.right(
-               pg_catalog.string_agg(
-                   tail_checkpoint.prompt,
-                   E'\\n' ORDER BY tail_checkpoint.created_at, tail_checkpoint.id
-               ),
+# Read checkpoint rows for the candidate IDs in one pass. A correlated tail
+# subquery can scan the entire checkpoint table for each member when column
+# statistics are missing or stale.
+_BOUNDED_TEXT_CTES = """
+checkpoint_tail_rows AS (
+    SELECT later.work_item_id,
+           pg_catalog.right(later.prompt, :tail_chars) AS prompt,
+           later.created_at,
+           later.id,
+           pg_catalog.sum(LEAST(pg_catalog.length(later.prompt), :tail_chars) + 1)
+               OVER (
+                   PARTITION BY later.work_item_id
+                   ORDER BY later.created_at DESC, later.id DESC
+               ) AS reverse_characters
+    FROM checkpoints AS later
+    JOIN work_items AS work ON work.id = later.work_item_id
+    WHERE later.work_item_id = ANY(ARRAY(SELECT id FROM candidates))
+      AND later.id <> work.initial_checkpoint_id
+), checkpoint_tails AS (
+    SELECT work_item_id,
+           pg_catalog.right(
+               pg_catalog.string_agg(prompt, E'\\n' ORDER BY created_at, id),
                :tail_chars
-           )
-           FROM (
-               SELECT pg_catalog.right(
-                          later.prompt,
-                          CAST(:tail_chars AS integer)
-                      ) AS prompt,
-                      later.created_at,
-                      later.id,
-                      pg_catalog.sum(
-                          LEAST(
-                              pg_catalog.length(later.prompt),
-                              CAST(:tail_chars AS integer)
-                          ) + 1
-                      ) OVER (
-                          ORDER BY later.created_at DESC, later.id DESC
-                      ) AS reverse_characters
-               FROM checkpoints AS later
-               WHERE later.work_item_id = work.id
-                 AND later.id <> work.initial_checkpoint_id
-           ) AS tail_checkpoint
-           WHERE tail_checkpoint.reverse_characters
-                 - (LEAST(
-                     pg_catalog.length(tail_checkpoint.prompt),
-                     CAST(:tail_chars AS integer)
-                 ) + 1) <= CAST(:tail_chars AS integer)
-       ), '') AS checkpoint_tail
-FROM work_items AS work
-JOIN checkpoints AS initial_checkpoint
-  ON initial_checkpoint.id = work.initial_checkpoint_id
- AND initial_checkpoint.work_item_id = work.id
-WHERE work.id = ANY(CAST(:work_item_ids AS uuid[]))
-  AND work.deleted_at IS NULL
+           ) AS checkpoint_tail
+    FROM checkpoint_tail_rows
+    WHERE reverse_characters - (pg_catalog.length(prompt) + 1) <= :tail_chars
+    GROUP BY work_item_id
+), bounded_text AS (
+    SELECT candidate.*,
+           initial.prompt AS initial_prompt,
+           COALESCE(array_to_string(candidate.tags, ' '), '') AS normalized_tags,
+           COALESCE(tail.checkpoint_tail, '') AS checkpoint_tail
+    FROM candidates AS candidate
+    JOIN LATERAL (
+        SELECT pg_catalog.left(prompt, :body_chars) AS prompt
+        FROM checkpoints
+        WHERE id = candidate.initial_checkpoint_id AND work_item_id = candidate.id
+        OFFSET 0
+    ) AS initial ON true
+    LEFT JOIN checkpoint_tails AS tail ON tail.work_item_id = candidate.id
+)
+"""
+
+_BOUNDED_TEXT_SQL = f"""
+WITH candidates AS MATERIALIZED (
+    SELECT id, initial_checkpoint_id, tags
+    FROM work_items
+    WHERE id = ANY(CAST(:work_item_ids AS uuid[])) AND deleted_at IS NULL
+), {_BOUNDED_TEXT_CTES}
+SELECT id, initial_prompt, normalized_tags, checkpoint_tail FROM bounded_text
 """
 
 # Carry group size and root ordering with each member so ranking cannot rejoin
@@ -146,14 +153,6 @@ visible_ids AS MATERIALIZED (
     )
 )
 """
-
-_MEMBER_BOUNDED_TEXT_SQL = _BOUNDED_TEXT_SQL.replace(
-    "SELECT work.id,",
-    "SELECT work.id, work.title, work.summary, work.updated_at,",
-).replace(
-    "WHERE work.id = ANY(CAST(:work_item_ids AS uuid[]))",
-    "WHERE work.id = roots.member_id",
-)
 
 _EXACT_GROUPS_SQL = f"""
 WITH RECURSIVE {_ROOT_MAP_CTES},
@@ -203,9 +202,8 @@ LEFT JOIN LATERAL (
 ) AS candidate ON true
 """
 
-# Compose each mapped member through one indexed lookup before filtering. The
-# lateral fence prevents stale project statistics from turning document/root
-# matching or checkpoint composition into repeated full-population scans.
+# Use an indexed work lookup per mapped member even when the planner
+# underestimates the project size. Checkpoint tails are composed as a batch.
 _LEXICAL_GROUPS_SQL = f"""
 WITH RECURSIVE {_ROOT_MAP_CTES},
 exact_visible AS MATERIALIZED (
@@ -219,10 +217,20 @@ exact_visible AS MATERIALIZED (
     SELECT DISTINCT roots.root_id
     FROM exact_visible
     JOIN root_map AS roots ON roots.member_id = exact_visible.id
-), documents AS MATERIALIZED (
-    SELECT roots.root_id,
-           roots.root_updated_at,
-           roots.duplicate_member_count,
+), candidates AS MATERIALIZED (
+    SELECT roots.root_id, roots.root_updated_at, roots.duplicate_member_count, work.*
+    FROM root_map AS roots
+    JOIN LATERAL (
+        SELECT id, title, summary, updated_at, initial_checkpoint_id, tags
+        FROM work_items
+        WHERE id = roots.member_id AND deleted_at IS NULL
+        OFFSET 0
+    ) AS work ON true
+), {_BOUNDED_TEXT_CTES},
+documents AS MATERIALIZED (
+    SELECT bounded.root_id,
+           bounded.root_updated_at,
+           bounded.duplicate_member_count,
            bounded.id,
            bounded.updated_at,
            pg_catalog.setweight(
@@ -245,11 +253,7 @@ exact_visible AS MATERIALIZED (
                pg_catalog.to_tsvector('english'::regconfig, bounded.checkpoint_tail),
                'D'
            ) AS document
-    FROM root_map AS roots
-    CROSS JOIN LATERAL (
-        {_MEMBER_BOUNDED_TEXT_SQL}
-        OFFSET 0
-    ) AS bounded
+    FROM bounded_text AS bounded
 ), query_lexemes AS (
     SELECT lexeme.value
     FROM pg_catalog.unnest(

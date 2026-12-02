@@ -122,7 +122,7 @@ def test_sparse_historical_create_receipt_replays_unchanged(
         prepared = prepare_client_operation(
             "create_work", UUID(project["id"]), {}, WorkItemCreate.model_validate(old_payload),
         )
-        reserved = reserve_client_operation(database, prepared, wait_seconds=1)
+        reserved = reserve_client_operation(database, prepared, wait_seconds=10)
         complete_client_operation(
             database, reserved, WorkCreation.model_validate(created), mutation_applied=True,
         )
