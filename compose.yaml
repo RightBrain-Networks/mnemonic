@@ -2,7 +2,7 @@ name: mnemonic
 
 services:
   rabbitmq:
-    image: rabbitmq:4.2-alpine@sha256:aab85daef4295ab28df229600109434ed6ed7b966dd915baeb0fc396279f0e8e
+    image: rabbitmq:4.4-alpine@sha256:c71e1fed771e837b535e8dc6f54f09b6048190b71e85003d02afc07e6542f0df
     hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: mnemonic
