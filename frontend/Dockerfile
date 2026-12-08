@@ -9,7 +9,7 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY frontend/ .
 RUN npm run build
 
-FROM nginx:1.30-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS runner
+FROM nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS runner
 # Require Alpine's patched Brotli library.
 RUN apk add --no-cache --upgrade 'brotli-libs>=1.2.1-r0'
 ARG VERSION=dev
