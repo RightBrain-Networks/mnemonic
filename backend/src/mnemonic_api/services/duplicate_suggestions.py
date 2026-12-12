@@ -65,7 +65,8 @@ SUGGESTION_CACHE_LOCK_TIMEOUT_MS = 50
 
 # Read checkpoint rows for the candidate IDs in one pass. A correlated tail
 # subquery can scan the entire checkpoint table for each member when column
-# statistics are missing or stale.
+# statistics are missing or stale. Use a scalar primary-key lookup to exclude
+# each initial checkpoint without letting the planner rejoin both populations.
 _BOUNDED_TEXT_CTES = """
 checkpoint_tail_rows AS (
     SELECT later.work_item_id,
@@ -78,9 +79,12 @@ checkpoint_tail_rows AS (
                    ORDER BY later.created_at DESC, later.id DESC
                ) AS reverse_characters
     FROM checkpoints AS later
-    JOIN work_items AS work ON work.id = later.work_item_id
     WHERE later.work_item_id = ANY(ARRAY(SELECT id FROM candidates))
-      AND later.id <> work.initial_checkpoint_id
+      AND later.id <> (
+          SELECT initial_checkpoint_id
+          FROM work_items
+          WHERE id = later.work_item_id
+      )
 ), checkpoint_tails AS (
     SELECT work_item_id,
            pg_catalog.right(
