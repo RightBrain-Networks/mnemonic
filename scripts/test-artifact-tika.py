@@ -98,7 +98,7 @@ def wait_ready(origin: str) -> None:
         while time.monotonic() < deadline:
             try:
                 response = client.get(origin + "/version")
-                if response.status_code == 200 and "4.0.0" in response.text:
+                if response.status_code == 200 and response.text.startswith("Apache Tika "):
                     return
             except httpx.HTTPError:
                 pass

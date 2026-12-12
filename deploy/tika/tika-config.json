@@ -17,9 +17,9 @@
   },
   "parsers": [
     {"default-parser": {}},
-    {"pdf-parser": {"ocr": {"strategy": "NO_OCR"}}},
-    {"tesseract-ocr-parser": {"skipOcr": true}}
+    {"pdf-parser": {"pages": {"text": "EXTRACT"}}}
   ],
+  "text-recognizers": [],
   "parse-context": {
     "output-limits": {"writeLimit": __MAX_CHARS__, "throwOnWriteLimit": true},
     "embedded-limits": {"maxCount": 64, "maxDepth": 8},
