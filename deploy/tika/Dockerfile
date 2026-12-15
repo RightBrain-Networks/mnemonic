@@ -1,5 +1,5 @@
 # Official minimal distribution: no OCR tools or extra parser plugins.
-FROM apache/tika:4.1.0-2@sha256:fe2c6e3fca77b986ff3368107a20fa5060a3eefd03d14c12b45c0334626335d2
+FROM apache/tika:4.3.0-1@sha256:12c38d08541b5cfc5b2da7c1da8f561444fefed96a34ced42d3241c98f073864
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.source="https://github.com/RightBrain-Networks/mnemonic" \
