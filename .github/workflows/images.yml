@@ -190,25 +190,25 @@ jobs:
           retention-days: 14
       - name: Upload api report to code scanning
         if: ${{ !cancelled() && inputs.publish && hashFiles('trivy-api.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: trivy-api.sarif
           category: image-api-${{ matrix.arch }}
       - name: Upload mcp report to code scanning
         if: ${{ !cancelled() && inputs.publish && hashFiles('trivy-mcp.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: trivy-mcp.sarif
           category: image-mcp-${{ matrix.arch }}
       - name: Upload web report to code scanning
         if: ${{ !cancelled() && inputs.publish && hashFiles('trivy-web.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: trivy-web.sarif
           category: image-web-${{ matrix.arch }}
       - name: Upload tika report to code scanning
         if: ${{ !cancelled() && inputs.publish && hashFiles('trivy-tika.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: trivy-tika.sarif
           category: image-tika-${{ matrix.arch }}
