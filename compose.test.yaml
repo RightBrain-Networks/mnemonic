@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 20
   rabbitmq:
-    image: rabbitmq:4.4-alpine@sha256:c71e1fed771e837b535e8dc6f54f09b6048190b71e85003d02afc07e6542f0df
+    image: rabbitmq:4.4-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151
     environment:
       RABBITMQ_DEFAULT_USER: mnemonic_test
       RABBITMQ_DEFAULT_PASS: mnemonic_test_only
